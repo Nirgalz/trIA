@@ -1,3 +1,4 @@
+import {viewHistory} from './navigation.js';
 import {applyNodeShape,shapeFor} from './solid.js';
 import {example} from './example.js';
 import {graphData,readMap} from './mapdata.js';
@@ -24,6 +25,32 @@ export function mountView(saved) {
   const stage = byId('stage'), source = byId('mapsource'), dimension = byId('dimension');
   const pick = byId('element'), detail = byId('detail'), status = byId('graphstatus');
   let current, problem, data, graph, loading, active = false;
+  let navigation, frame, cameraTimer;
+  const versions = [null];
+  function version(map) {
+    if (!map) return 0;
+    const existing = versions.indexOf(map);
+    if (existing >= 0) return existing;
+    return versions.push(map)-1;
+  }
+  const point = v => ({x:v.x,y:v.y,z:v.z});
+  function viewState() {
+    return {source:source.value, explicitSource, imported:version(imported), current:version(current),
+      problem, selected:pick.value, dimension:dimension.value, depth:byId('depth').value,
+      camera:graph ? point(graph.camera().position) : null,
+      target:graph ? point(graph.controls().target) : null};
+  }
+  function restoreView(state) {
+    clearTimeout(cameraTimer);
+    const changed = source.value !== state.source || imported !== versions[state.imported] || current !== versions[state.current];
+    current = versions[state.current]; imported = versions[state.imported]; problem=state.problem;
+    explicitSource=state.explicitSource; importOption.disabled=!imported; source.value=state.source;
+    if (changed) display();
+    if (byId('depth').value !== state.depth) {byId('depth').value=state.depth;applyDepth();}
+    dimension.value=state.dimension;pick.value=state.selected;
+    if (graph && state.camera) graph.cameraPosition(state.camera,state.target,0);
+    refresh();
+  }
   let engineError = '';
   let nodes = new Map(), edges = new Map();
   const captions = byId('nodelabels');
@@ -55,7 +82,7 @@ export function mountView(saved) {
     // The camera's local X axis projects horizontally, including after an orbit.
     const right = graph.camera().matrixWorld.elements;
     for (const caption of captions.children) {
-      if (caption.dataset.focus !== 'selected') continue;
+      if (caption.className === 'edgecaption' && caption.dataset.focus !== 'selected') continue;
       const isEdge = caption.className === 'edgecaption';
       const link = isEdge && edges.get(caption.dataset.id);
       const n = isEdge ? nodes.get(link.from) : nodes.get(caption.dataset.id);
@@ -85,25 +112,52 @@ export function mountView(saved) {
     detail.textContent = edge ? [nodes.get(edge.from).label+' → '+nodes.get(edge.to).label, edge.verb, edge.relationType, edge.dimensions.join(' · ')].filter(Boolean).join('\n') :
       node ? [nodes.get(node).label,nodes.get(node).types.join(' · '),shapeFor(nodes.get(node).types)].filter(Boolean).join(' — ') : '';
     if (!graph) return;
+    const neighbors = new Set([node]);
+    if (node) for (const link of data.links) {
+      if (link.from === node) neighbors.add(link.to);
+      if (link.to === node) neighbors.add(link.from);
+    }
     const bright = new Set();
     for (const link of data.links) if (highlighted(link)) {bright.add(link.from);bright.add(link.to);}
     for (const caption of captions.children) {
       const id = caption.dataset.id;
       const isEdge = caption.className === 'edgecaption';
       const focused = isEdge ? edges.get(id)===edge || (node && highlighted(edges.get(id))) : node && (id===node || bright.has(id));
+      if (!isEdge) caption.style.opacity = !node || neighbors.has(id) ? '1' : '0';
       caption.dataset.focus = focused ? 'selected' : 'normal';
       caption.dataset.dim = Boolean((node || edge || dimension.value) && !focused &&
         (isEdge ? !highlighted(edges.get(id)) || edge : !bright.has(id) || edge));
     }
     positionCaptions();
-    graph.linkColor(l=>l===edge ? '#ffc482' : highlighted(l) ? '#91e6ce' : '#354149')
-      .linkWidth(l=>l===edge ? 2.8 : highlighted(l) ? 1.5 : 0.7)
-      .nodeColor(n=>n.id===node ? '#ffc482' : (!node && !dimension.value || bright.has(n.id)) ? '#91e6ce' : '#46565f');
+    graph.linkVisibility(l=>!node || (l.from===node || l.to===node))
+      .linkColor(l=>l===edge ? '#ffc482' : highlighted(l) ? '#91e6ce' : '#354149')
+      .linkWidth(l=>l===edge ? 2.8 : highlighted(l) ? 1.5 : 0.7);
+    cancelAnimationFrame(frame);
+    const fading = [];
+    for (const n of data.nodes) {
+      const target = !node || neighbors.has(n.id) ? 1 : 0;
+      n.alpha ??= 1;
+      if (n.alpha !== target) fading.push({n,start:n.alpha,target});
+    }
+    const color = n => {
+      const rgb = n.id===node ? '255,196,130' : (!node && !dimension.value || bright.has(n.id) || neighbors.has(n.id)) ? '145,230,206' : '70,86,95';
+      return 'rgba('+rgb+','+n.alpha+')';
+    };
+    graph.nodeVisibility(n=>!node || neighbors.has(n.id) || n.alpha>0);
+    const began = performance.now();
+    function paint(now) {
+      const t = Math.min(1,(now-began)/320);
+      for (const {n,start,target} of fading) n.alpha = start+(target-start)*t;
+      graph.nodeColor(n=>color(n));
+      if (fading.length && t<1) frame=requestAnimationFrame(paint);
+      else graph.nodeVisibility(n=>n.alpha>0);
+    }
+    paint(began);
   }
   function front() {
     if (!graph) return;
     const distance = (activeMap()===example ? 390 : 260)*Math.max(1,stage.clientHeight/Math.max(1,stage.clientWidth));
-    graph.cameraPosition({x:0,y:0,z:distance},{x:0,y:0,z:0},350);
+    graph.cameraPosition({x:0,y:0,z:distance},{x:0,y:0,z:0},0);
   }
   function display() {
     let message = '';
@@ -155,8 +209,19 @@ export function mountView(saved) {
         .onNodeClick(n=>select('n:'+n.id)).onLinkClick(l=>select('r:'+l.id)).onBackgroundClick(()=>select(''));
       engineError = '';
       graph.controls().addEventListener('change',positionCaptions);
+      const controls = graph.controls();
+      let gesture = false, moved = false;
+      controls.addEventListener('start',()=>{gesture=true;moved=false;clearTimeout(cameraTimer);});
+      controls.addEventListener('change',()=>{if(gesture) moved=true;});
+      controls.addEventListener('end',()=>{
+        gesture=false;
+        if (moved) cameraTimer=setTimeout(()=>navigation.push(),120);
+      });
       graph.onEngineStop(positionCaptions);
+      const before = viewState();
       display();
+      pick.value=before.selected;dimension.value=before.dimension;refresh();
+      navigation.replace();
       if (!active) graph.pauseAnimation();
     } catch(error) {
       engineError = error.message+' You can still use the inspector.';
@@ -164,13 +229,15 @@ export function mountView(saved) {
     }
     finally { loading = false; }
   }
-  function select(value) { pick.value=value;refresh(); }
+  function select(value) { pick.value=value;refresh();navigation.push(); }
   new ResizeObserver(()=>{if(graph && stage.clientWidth && stage.clientHeight) {
     graph.width(stage.clientWidth).height(stage.clientHeight);
     positionCaptions();
   }}).observe(stage);
   byId('depth').oninput=applyDepth;
-  dimension.onchange=refresh;pick.onchange=refresh;
+  byId('depth').onchange=()=>navigation.push();
+  dimension.onchange=()=>{refresh();navigation.push();};
+  pick.onchange=()=>select(pick.value);
   source.value = saved?.source || 'example';
   const file = byId('mapfile'), message = byId('filemessage');
   byId('loadmap').onclick = () => file.click();
@@ -185,6 +252,7 @@ export function mountView(saved) {
       source.value = 'imported';
       explicitSource = true;
       display();
+      navigation.push();
       message.textContent = 'Loaded '+selected.name;
     } catch (error) { message.textContent = 'Import failed. '+error.message; }
     finally {file.value = '';}
@@ -197,13 +265,14 @@ export function mountView(saved) {
     a.href=url; a.download='tria-'+source.value+'.json';
     a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
-  source.onchange = () => { explicitSource = true;display(); };
-  byId('front').onclick=front;
+  source.onchange = () => { explicitSource = true;display();navigation.push(); };
+  byId('front').onclick=()=>{front();navigation.push();};
   display();
+  navigation = viewHistory(viewState,restoreView);
   return {open,snapshot:()=>({source:source.value,explicitSource,imported}),close(){active=false;graph?.pauseAnimation();},update(answer){
     try {const map=readMap(answer);graphData(map);current=map;problem='';}
     catch(error){current=null;problem=error.message;}
     if (!explicitSource) source.value='current';
-    if(source.value==='current') display();
+    if(source.value==='current') {display();navigation.replace();}
   }};
 }
