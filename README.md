@@ -1,13 +1,13 @@
 # trIA
 
-Prototype de discussion avec Codex. Le développement se fait sur [dev](https://github.com/Nirgalz/trIA/tree/dev).
+Prototype de discussion avec Codex. Le développement se fait sur [main](https://github.com/Nirgalz/trIA/tree/main).
 
 ## Démarrer en local
 
 Installe Node.js 22 ou plus récent et Codex CLI, puis authentifie le CLI avec `codex login`.
 
 ```sh
-git clone --branch dev https://github.com/Nirgalz/trIA.git
+git clone --branch main https://github.com/Nirgalz/trIA.git
 cd trIA
 node dev/server.mjs
 ```
@@ -16,7 +16,7 @@ Ouvre http://127.0.0.1:4173. Le serveur utilise le CLI installé (exécutable na
 
 ## GitHub Pages
 
-Dans Settings → Pages, sélectionne « Deploy from a branch », puis `dev` et `/docs`. La page statique propose un lien vers la discussion locale. Lance d’abord le serveur sur ton ordinateur.
+Dans Settings → Pages, sélectionne « Deploy from a branch », puis `main` et `/docs`. La page statique propose un lien vers la discussion locale. Lance d’abord le serveur sur ton ordinateur.
 
 ## Organisation
 
