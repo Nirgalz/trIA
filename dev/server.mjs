@@ -2,6 +2,7 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {runTurn} from './codex.mjs';
+import {serveGraphEngine} from './graphvendor.mjs';
 import {watchInterface} from './live.mjs';
 
 const host = '127.0.0.1:4173';
@@ -58,9 +59,10 @@ async function chat(req,res) {
 const server = http.createServer(async (req,res) => {
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
   if (req.headers.host !== host) return reject(res,403,'Unknown host.');
   if (req.method === 'POST' && req.url === '/api/chat') return chat(req,res);
+  if (req.method === 'GET' && req.url === '/forcegraph.js') return serveGraphEngine(res);
   if (req.method === 'GET' && req.url === '/api/live') return live.connect(res);
   if (req.method === 'GET') return servePage(req.url.split('?')[0],res);
   reject(res,405,'Method not allowed.');

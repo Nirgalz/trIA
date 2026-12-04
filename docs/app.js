@@ -25,6 +25,33 @@ const reloadWhenIdle = local && followChanges({
   snapshot: () => ({messages, journal:journal.snapshot(), draft:el('prompt').value, notice:el('notice').textContent}),
   warn: message => { el('notice').textContent = message; }
 });
+let mapView;
+let wantMap = false;
+let viewModule;
+async function switchView(show) {
+  wantMap = show;
+  document.querySelector('.chat').hidden = show;
+  el('map').hidden = !show;
+  el('mapview').setAttribute('aria-pressed',String(show));
+  el('chatview').setAttribute('aria-pressed',String(!show));
+  if (!show) { mapView?.close(); return; }
+  try {
+    viewModule ??= import('./graphview.js');
+    const {mountView} = await viewModule;
+    if (!wantMap) return;
+    if (!mapView) {
+      mapView = mountView();
+      const last = messages.findLast(m=>m.role==='assistant');
+      if (last) mapView.update(last.content);
+    }
+    await mapView.open();
+  } catch (error) {
+    viewModule = null;
+    el('graphstatus').textContent = error.message;
+  }
+}
+el('mapview').onclick = () => switchView(true);
+el('chatview').onclick = () => switchView(false);
 function controls() {
   el('prompt').disabled = !local || busy;
   el('send').disabled = !local || busy || !el('prompt').value.trim();
@@ -68,6 +95,7 @@ el('form').onsubmit = async event => {
     }
     if (!complete || !answers.length) throw new Error('The turn ended without a complete response.');
     messages.push(turn.at(-1), {role:'assistant',content:answers.join('\n\n')});
+    mapView?.update(messages.at(-1).content);
     el('prompt').value = '';
     el('notice').textContent = '';
   } catch (error) {

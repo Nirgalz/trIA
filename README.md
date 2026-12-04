@@ -25,3 +25,9 @@ In **Settings → Pages**, select **Deploy from a branch**, then choose `main` a
 - `dev/codex.mjs` starts Codex in read-only mode and forwards its events. Each turn sends the tab’s previous successful exchanges to a new ephemeral session. The developer log records CLI events, diagnostics, and application events even when the panel is closed.
 
 The tab holds messages and log entries in memory between reloads. The provider configured in Codex CLI processes the prompts.
+
+## Experimental 3D view
+
+Open **3D View** and select **Example map** to try two directed relations between the same people. **Current analysis** reads the final JSON map from the latest completed chat turn. Drag to orbit, scroll to zoom, and adjust **Depth** to flatten or expand the layout. Click a node to highlight its incident links or choose a relation in the inspector. **Front view** resets the camera while keeping the selection and dimension filter.
+
+The graph uses a separate display copy of the map. Parallel relations have separate paths, and one relation can match several dimensions. The local server fetches 3d-force-graph 1.79.0 on first use and caches it in the temporary directory. GitHub Pages loads the pinned bundle from jsDelivr. The inspector remains available when the engine cannot load.

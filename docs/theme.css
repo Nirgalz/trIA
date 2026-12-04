@@ -4,3 +4,18 @@ button,select{font:inherit;border:1px solid var(--line);border-radius:.5rem;padd
 main{display:flex;height:calc(100dvh - 4.5rem)}.chat{flex:1;min-width:0;display:flex;flex-direction:column;padding:clamp(1rem,3vw,3rem);align-items:center}.chat>*{width:min(100%,52rem)}.topline,.actions{justify-content:space-between}.label,#status,time,summary,small{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.78rem}.label{letter-spacing:.14em;color:var(--mint)}#status{color:var(--muted)}
 #feed{overflow:auto;flex:1;padding:.8rem 0}#intro{margin:clamp(2rem,10vh,8rem) 0}.mark{font-size:3rem}h1{font-size:clamp(1.8rem,4vw,3.2rem);line-height:1.15;letter-spacing:-.045em;margin:.4rem 0}article{padding:1rem 0;border-bottom:1px solid var(--line)}article strong{color:var(--mint)}article p,pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:.35rem 0;color:inherit}form,aside{background:var(--panel)}form{padding:1rem;border:1px solid var(--line);border-radius:1rem}label{display:block;color:var(--muted);font-size:.84rem}textarea{width:100%;resize:vertical;max-height:23vh;background:transparent;color:inherit;border:0;font:inherit;margin:.5rem 0}.actions button{background:var(--mint);color:#12241e;font-weight:650}#notice{font-size:.85rem;margin:.5rem 0}aside{width:min(26rem,38%);border-left:1px solid var(--line);padding:1.2rem;overflow:auto}h2{font-size:1.2rem}select{width:100%;margin:.5rem 0 1rem}details{padding:.65rem 0;border-bottom:1px solid var(--line)}summary{cursor:pointer;overflow-wrap:anywhere}time{color:var(--muted)}pre{font-size:.78rem;padding:.6rem} [hidden]{display:none!important}
 @media(max-width:720px){aside{position:fixed;inset:4.5rem 0 0 auto;width:min(100%,26rem);box-shadow:-1rem 0 3rem #0008}.chat{padding:1rem}}
+
+nav button[aria-pressed="true"] { border-color:var(--mint);color:var(--mint) }
+#map { flex:1;min-width:0;display:flex;flex-direction:column;padding:clamp(.8rem,2vw,2rem);gap:.65rem;overflow:auto }
+.mapbar,.mapinspector { display:flex;gap:1rem;align-items:center;flex-wrap:wrap }
+.mapbar h1 { font-size:1.75rem;margin-right:auto }
+.mapbar select,.mapinspector select { margin:.2rem 0 }
+.mapbar input { display:block;width:6rem;accent-color:var(--mint) }
+#graphstatus { margin:0;font-size:.86rem }
+#mapcanvas { flex:1;min-height:15rem;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:.7rem }
+#stage,#nodelabels { position:absolute;inset:0 }
+#nodelabels { pointer-events:none;overflow:hidden }
+#nodelabels span { position:absolute;left:0;top:0;color:#eaf1f2;font-size:.8rem;text-shadow:0 1px 3px #000 }
+.mapinspector label { flex:0 1 24rem;min-width:0 }
+#detail { white-space:pre-line;font-size:.88rem }
+@media(max-width:600px){header{gap:.4rem;padding:0 .5rem}header button{font-size:.8rem;padding:.4rem}.mapbar{gap:.5rem}.mapbar h1{width:100%}}

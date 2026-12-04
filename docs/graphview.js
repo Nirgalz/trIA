@@ -1,0 +1,128 @@
+import {example,graphData,readMap} from './mapdata.js';
+
+const byId = id => document.getElementById(id);
+const option = (text,value) => new Option(text,value);
+const label = text => { const span = document.createElement('span'); span.textContent = text; return span; };
+
+async function loadEngine() {
+  if (window.ForceGraph3D) return window.ForceGraph3D;
+  const script = document.createElement('script');
+  script.src = location.origin === 'http://127.0.0.1:4173' ? './forcegraph.js' :
+    'https://cdn.jsdelivr.net/npm/3d-force-graph@1.79.0/dist/3d-force-graph.min.js';
+  await new Promise((resolve,reject) => {
+    script.onload = resolve;
+    script.onerror = () => reject(Error('The 3D engine could not load. Restart the local launcher after updating. First use requires internet access.'));
+    document.head.append(script);
+  });
+  if (!window.ForceGraph3D) throw Error('The 3D engine is unavailable.');
+  return window.ForceGraph3D;
+}
+
+export function mountView() {
+  const stage = byId('stage'), source = byId('mapsource'), dimension = byId('dimension');
+  const pick = byId('element'), detail = byId('detail'), status = byId('graphstatus');
+  let current, problem, data, graph, loading, active = false;
+  let engineError = '';
+  let nodes = new Map(), edges = new Map();
+  const captions = byId('nodelabels');
+  let explicitSource = false;
+  function positionCaptions() {
+    if (!active || !graph) return;
+    for (const caption of captions.children) {
+      const n = nodes.get(caption.dataset.id);
+      const {x,y} = graph.graph2ScreenCoords(n.fx,n.fy,n.fz);
+      caption.style.transform = 'translate('+Math.round(x+8)+'px,'+Math.round(y-10)+'px)';
+    }
+  }
+  function selectedNode() { return pick.value.startsWith('n:') ? pick.value.slice(2) : null; }
+  function highlighted(link) {
+    const node = selectedNode();
+    return (!dimension.value || link.dimensions.includes(dimension.value)) &&
+      (!node || link.from===node || link.to===node);
+  }
+  function refresh() {
+    const node = selectedNode();
+    const edge = pick.value.startsWith('r:') && edges.get(pick.value.slice(2));
+    detail.textContent = edge ? [nodes.get(edge.from).label+' → '+nodes.get(edge.to).label, edge.verb, edge.relationType, edge.dimensions.join(' · ')].filter(Boolean).join('\n') :
+      node ? nodes.get(node).label : '';
+    if (!graph) return;
+    const bright = new Set();
+    for (const link of data.links) if (highlighted(link)) {bright.add(link.from);bright.add(link.to);}
+    graph.linkColor(l=>l===edge ? '#ffc482' : highlighted(l) ? '#91e6ce' : '#354149')
+      .linkWidth(l=>l===edge ? 2 : highlighted(l) ? 1 : 0.35)
+      .nodeColor(n=>n.id===node ? '#ffc482' : (!node && !dimension.value || bright.has(n.id)) ? '#91e6ce' : '#46565f');
+  }
+  function front() {
+    if (!graph) return;
+    const distance = 260*Math.max(1,stage.clientHeight/Math.max(1,stage.clientWidth));
+    graph.cameraPosition({x:0,y:0,z:distance},{x:0,y:0,z:0},350);
+  }
+  function display() {
+    let message = '';
+    try {
+      if (source.value==='current' && !current) throw Error(problem || 'Send a message in Chat to create a map, or select Example map.');
+      data = graphData(source.value==='example' ? example : current);
+      if (!data.nodes.length) message = 'This map has no nodes yet.';
+    } catch (error) { data = {nodes:[],links:[]}; message = error.message; }
+    nodes = new Map(data.nodes.map(n=>[n.id,n]));
+    edges = new Map(data.links.map(r=>[r.id,r]));
+    dimension.replaceChildren(option('All dimensions',''), ...[...new Set(data.links.flatMap(r=>r.dimensions))].sort().map(d=>option(d,d)));
+    pick.replaceChildren(option('Overview',''), ...data.nodes.map(n=>option(n.label,'n:'+n.id)),
+      ...data.links.map(r=>option(nodes.get(r.from).label+' '+r.verb+' '+nodes.get(r.to).label+' ['+r.id+']','r:'+r.id)));
+    status.textContent = [message || data.nodes.length+' nodes · '+data.links.length+' relations',engineError].filter(Boolean).join(' — ');
+    captions.replaceChildren(...data.nodes.map(n=>{
+      const caption = label(n.label);
+      caption.dataset.id = n.id;
+      return caption;
+    }));
+    applyDepth();
+    if (graph) front();
+    refresh();
+  }
+  function applyDepth() {
+    for (const n of data.nodes) n.z = n.fz = n.depth * Number(byId('depth').value);
+    if (graph) graph.graphData({...data});
+    positionCaptions();
+  }
+  async function open() {
+    active = true;
+    if (graph) {graph.resumeAnimation();return;}
+    if (loading) return;
+    loading = true;
+    try {
+      const Engine = await loadEngine();
+      graph = new Engine(stage,{controlType:'orbit'})
+        .width(Math.max(1,stage.clientWidth)).height(Math.max(1,stage.clientHeight))
+        .backgroundColor('#101317').showNavInfo(false).enableNodeDrag(false)
+        .cooldownTicks(1).nodeLabel(n=>label(n.label)).linkLabel(l=>label(l.verb))
+        .linkCurvature(l=>l.curve).linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(0.82)
+        .onNodeClick(n=>select('n:'+n.id)).onLinkClick(l=>select('r:'+l.id)).onBackgroundClick(()=>select(''));
+      engineError = '';
+      graph.controls().addEventListener('change',positionCaptions);
+      graph.onEngineStop(positionCaptions);
+      display();
+      if (!active) graph.pauseAnimation();
+    } catch(error) {
+      engineError = error.message+' You can still use the inspector.';
+      status.textContent = engineError;
+    }
+    finally { loading = false; }
+  }
+  function select(value) { pick.value=value;refresh(); }
+  new ResizeObserver(()=>{if(graph && stage.clientWidth && stage.clientHeight) {
+    graph.width(stage.clientWidth).height(stage.clientHeight);
+    positionCaptions();
+  }}).observe(stage);
+  byId('depth').oninput=applyDepth;
+  dimension.onchange=refresh;pick.onchange=refresh;
+  source.value = 'example';
+  source.onchange = () => { explicitSource = true;display(); };
+  byId('front').onclick=front;
+  display();
+  return {open,close(){active=false;graph?.pauseAnimation();},update(answer){
+    try {const map=readMap(answer);graphData(map);current=map;problem='';}
+    catch(error){current=null;problem=error.message;}
+    if (!explicitSource) source.value='current';
+    if(source.value==='current') display();
+  }};
+}
