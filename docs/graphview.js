@@ -1,4 +1,5 @@
 import {viewHistory} from './navigation.js';
+import {createLayout} from './layout.js';
 import {applyNodeShape,shapeFor} from './solid.js';
 import {example} from './example.js';
 import {graphData,readMap} from './mapdata.js';
@@ -25,6 +26,7 @@ export function mountView(saved) {
   const stage = byId('stage'), source = byId('mapsource'), dimension = byId('dimension');
   const pick = byId('element'), detail = byId('detail'), status = byId('graphstatus');
   let current, problem, data, graph, loading, active = false;
+  let arrange, focus;
   let navigation, frame, cameraTimer;
   const versions = [null];
   function version(map) {
@@ -46,8 +48,9 @@ export function mountView(saved) {
     current = versions[state.current]; imported = versions[state.imported]; problem=state.problem;
     explicitSource=state.explicitSource; importOption.disabled=!imported; source.value=state.source;
     if (changed) display();
-    if (byId('depth').value !== state.depth) {byId('depth').value=state.depth;applyDepth();}
+    byId('depth').value=state.depth;
     dimension.value=state.dimension;pick.value=state.selected;
+    applyDepth();
     if (graph && state.camera) graph.cameraPosition(state.camera,state.target,0);
     refresh();
   }
@@ -156,8 +159,12 @@ export function mountView(saved) {
   }
   function front() {
     if (!graph) return;
-    const distance = (activeMap()===example ? 390 : 260)*Math.max(1,stage.clientHeight/Math.max(1,stage.clientWidth));
-    graph.cameraPosition({x:0,y:0,z:distance},{x:0,y:0,z:0},0);
+    const target = focus?.target ?? {x:0,y:0,z:0};
+    const aspectFit = Math.max(1,stage.clientHeight/Math.max(1,stage.clientWidth));
+    const distance = focus
+      ? (focus.radius+12)*aspectFit/Math.tan(graph.camera().fov*Math.PI/360) + 0.4*focus.radius
+      : (activeMap()===example ? 390 : 260)*aspectFit;
+    graph.cameraPosition({...target,z:target.z+distance},target,0);
   }
   function display() {
     let message = '';
@@ -166,6 +173,7 @@ export function mountView(saved) {
       data = graphData(activeMap());
       if (!data.nodes.length) message = 'This map has no nodes yet.';
     } catch (error) { data = {nodes:[],links:[]}; message = error.message; }
+    arrange = createLayout(data);
     byId('savemap').disabled = !activeMap();
     nodes = new Map(data.nodes.map(n=>[n.id,n]));
     edges = new Map(data.links.map(r=>[r.id,r]));
@@ -184,7 +192,7 @@ export function mountView(saved) {
     refresh();
   }
   function applyDepth() {
-    for (const n of data.nodes) n.z = n.fz = n.depth * Number(byId('depth').value);
+    focus = arrange(selectedNode(),Number(byId('depth').value));
     if (graph) graph.graphData({...data});
     positionCaptions();
   }
@@ -220,7 +228,7 @@ export function mountView(saved) {
       graph.onEngineStop(positionCaptions);
       const before = viewState();
       display();
-      pick.value=before.selected;dimension.value=before.dimension;refresh();
+      pick.value=before.selected;dimension.value=before.dimension;applyDepth();front();refresh();
       navigation.replace();
       if (!active) graph.pauseAnimation();
     } catch(error) {
@@ -229,12 +237,19 @@ export function mountView(saved) {
     }
     finally { loading = false; }
   }
-  function select(value) { pick.value=value;refresh();navigation.push(); }
+  function select(value) {
+    const hadFocus = Boolean(focus);
+    pick.value=value;
+    applyDepth();
+    if (focus || hadFocus) front();
+    refresh();
+    navigation.push();
+  }
   new ResizeObserver(()=>{if(graph && stage.clientWidth && stage.clientHeight) {
     graph.width(stage.clientWidth).height(stage.clientHeight);
     positionCaptions();
   }}).observe(stage);
-  byId('depth').oninput=applyDepth;
+  byId('depth').oninput=()=>{applyDepth();if (focus) front();};
   byId('depth').onchange=()=>navigation.push();
   dimension.onchange=()=>{refresh();navigation.push();};
   pick.onchange=()=>select(pick.value);
