@@ -1,6 +1,7 @@
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {existsSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
 import {join, delimiter} from 'node:path';
 
 function command() {
@@ -24,6 +25,8 @@ function stop(child) {
 }
 
 export async function runTurn(messages, emit, signal, cwd) {
+  const instructions = await readFile(new URL('../prompts/tria-initial.md', import.meta.url), 'utf8');
+  const prompt = instructions + '\n\nConversation history (oldest first). Respond to the last user message.\n' + JSON.stringify(messages);
   const [binary, ...prefix] = command();
   const child = spawn(binary, [...prefix, 'exec', '--sandbox','read-only','--skip-git-repo-check','--ephemeral','--json','-'],
     {cwd, stdio:['pipe','pipe','pipe'], windowsHide:true});
@@ -49,8 +52,6 @@ export async function runTurn(messages, emit, signal, cwd) {
     emit(entry);
   });
   child.stdin.on('error', error => emit({type:'connector.stdin.error', message:error.message}));
-  const prompt = messages.length === 1 ? messages[0].content :
-    'Continue the conversation by answering the latest user message in the user’s language.\n' + JSON.stringify(messages);
   child.stdin.end(prompt, 'utf8');
   try {
     const code = await done;
