@@ -1,4 +1,4 @@
-export function createJournal(panel, toggle, close, filter, list) {
+export function createJournal(panel, toggle, close, filter, list, saved) {
   const history = [];
   const types = new Set();
   function append(entry) {
@@ -14,14 +14,17 @@ export function createJournal(panel, toggle, close, filter, list) {
     list.replaceChildren();
     for (const entry of history) if (!filter.value || filter.value === entry.type) append(entry);
   }
-  function record(type, data = {}) {
-    const entry = {time: new Date().toLocaleTimeString('fr-FR'), type, data};
+  function add(entry) {
+    const {type} = entry;
     history.push(entry);
     if (!types.has(type)) {
       types.add(type);
       filter.add(new Option(type, type));
     }
     if (!panel.hidden && (!filter.value || filter.value === type)) append(entry);
+  }
+  function record(type, data = {}) {
+    add({time: new Date().toLocaleTimeString('fr-FR'), type, data});
   }
   function show(visible) {
     panel.hidden = !visible;
@@ -32,5 +35,12 @@ export function createJournal(panel, toggle, close, filter, list) {
   toggle.onclick = () => show(panel.hidden);
   close.onclick = () => show(false);
   filter.onchange = () => { record('journal.filter', {type:filter.value}); render(); };
-  return record;
+  if (saved) {
+    for (const entry of saved.history) add(entry);
+    filter.value = saved.filter;
+    panel.hidden = !saved.visible;
+    toggle.setAttribute('aria-expanded', String(saved.visible));
+    if (saved.visible) render();
+  }
+  return {record, snapshot: () => ({history, filter:filter.value, visible:!panel.hidden})};
 }

@@ -1,12 +1,30 @@
 import {createJournal} from './journal.js';
 import {displayMessage} from './chat.js';
 import {requestTurn} from './connector.js';
+import {followChanges, takeSnapshot} from './live.js';
 
 const el = id => document.getElementById(id);
-const record = createJournal(...['journal','toggle','close','types','events'].map(el));
-const messages = [];
 const local = location.origin === 'http://127.0.0.1:4173';
+const saved = local ? takeSnapshot() : null;
+const journal = createJournal(...['journal','toggle','close','types','events'].map(el), saved?.journal);
+const {record} = journal;
+const messages = saved?.messages ?? [];
 let busy = false;
+if (saved) {
+  for (const {type,data} of saved.journal.history) {
+    if (type === 'chat.sent') displayMessage(el('feed'), 'user', data.content);
+    if (type === 'item.completed' && data.item?.type === 'agent_message')
+      displayMessage(el('feed'), 'assistant', data.item.text);
+  }
+  el('intro').hidden = !!el('feed').querySelector('article');
+  el('prompt').value = saved.draft;
+  el('notice').textContent = saved.notice;
+}
+const reloadWhenIdle = local && followChanges({
+  busy: () => busy,
+  snapshot: () => ({messages, journal:journal.snapshot(), draft:el('prompt').value, notice:el('notice').textContent}),
+  warn: message => { el('notice').textContent = message; }
+});
 function controls() {
   el('prompt').disabled = !local || busy;
   el('send').disabled = !local || busy || !el('prompt').value.trim();
@@ -59,5 +77,6 @@ el('form').onsubmit = async event => {
     busy = false;
     controls();
     el('prompt').focus();
+    if (local) reloadWhenIdle();
   }
 };

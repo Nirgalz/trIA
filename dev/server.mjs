@@ -2,10 +2,12 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {runTurn} from './codex.mjs';
+import {watchInterface} from './live.mjs';
 
 const host = '127.0.0.1:4173';
 const origin = 'http://' + host;
 const publicDir = new URL('../docs/', import.meta.url);
+const live = watchInterface(publicDir);
 const root = fileURLToPath(new URL('../', import.meta.url));
 const types = {html:'text/html', css:'text/css', js:'text/javascript'};
 let active = false;
@@ -59,8 +61,10 @@ const server = http.createServer(async (req,res) => {
   res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'");
   if (req.headers.host !== host) return reject(res,403,'Hôte inconnu.');
   if (req.method === 'POST' && req.url === '/api/chat') return chat(req,res);
+  if (req.method === 'GET' && req.url === '/api/live') return live.connect(res);
   if (req.method === 'GET') return servePage(req.url.split('?')[0],res);
   reject(res,405,'Méthode non autorisée.');
 });
-server.on('error', error => { console.error(error.message); process.exitCode = 1; });
+server.on('close', () => live.close());
+server.on('error', error => { live.close(); console.error(error.message); process.exitCode = 1; });
 server.listen(4173,'127.0.0.1',() => console.log('trIA · ' + origin));
