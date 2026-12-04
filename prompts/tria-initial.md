@@ -52,7 +52,7 @@ Use every top-level key. `language` is a language tag such as `en` or `fr`. Use 
 | Collection | Fields for each entry | Meaning |
 |---|---|---|
 | `nodes` | `id`, `label`, `types` | `types` is an array drawn from `individual`, `group`, `technical_object`, `system`, `semantic_node`. The Observer and Subject can reference the same node. |
-| `relations` | `id`, `fromId`, `verb`, `toId`, `period`, `dimensions`, `evidence` | Each entry describes one directed edge with one or more dimensions. |
+| `relations` | `id`, `fromId`, `verb`, `toId`, `period`, `dimensions`, `evidence`, optional `relationType` | Each entry describes one directed edge with one or more dimensions and at most one relation type. |
 | `needs` | `id`, `nodeId`, `targetState`, `requires`, `period`, `evidence` | State what the node needs, for which state, and over what period. |
 | `potentialities` | `id`, `nodeId`, `action`, `attribution`, `project`, `routes`, `power`, `evidence` | `attribution` is `supported`, `hypothetical`, or `unknown`. `project` is `present`, `absent`, or `unknown`. `power` is `positive`, `negative`, or `undetermined` for the period studied. |
 | `scenarios` | `id`, `label`, `assumptions`, `steps`, `anticipatedEffects` | The last three fields are arrays of statements local to this scenario. |
@@ -61,6 +61,8 @@ Use every top-level key. `language` is a language tag such as `en` or `fr`. Use 
 | `openQuestions` | `question`, `whyItMatters`, `relatedIds` | Identify what remains unresolved and which conclusion could change. `relatedIds` is an array of existing identifiers. |
 
 Represent each distinct relation between two nodes as one directed edge, from `fromId` to `toId`. Choose a verb that makes the edge readable as a statement in the response language. Assign one or more relevant dimensions of the Trame to each relation. When several dimensions illuminate the same relation, list them together in `dimensions`. When the same nodes are connected by distinct relations, give each relation its own entry and identifier. Use stable English dimension keys across response languages, such as `physical`, `biological`, `technical`, `social`, `organizational`, `experiential`, `intentional`, and `semantic`. The list remains open.
+
+Use `relationType` to group edges for filtering. Choose a single stable English value supported by the evidence for that edge: `communication` when information is conveyed, `transfer` when something passes from one node to another, or `authorization` when one node grants permission to another. Use `null` when the classification is ambiguous, unsupported, or outside these families. For example, handing someone a key supports `transfer`. Classifying a separate grant of access as `authorization` requires evidence that permission was granted. Keep the specific verb and all relevant dimensions on each edge. Record dependencies between Potentialities in route conditions through `dependsOnPotentialityId`.
 
 Each `evidence` value is an array of objects with `kind`, `source`, and `basis`. Use `observation`, `report`, `inference`, or `hypothesis` for `kind`. Identify whose observation or report it is, or explain what supports the inference or hypothesis. Never invent a source.
 
