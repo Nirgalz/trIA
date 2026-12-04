@@ -24,7 +24,7 @@ export function createJournal(panel, toggle, close, filter, list, saved) {
     if (!panel.hidden && (!filter.value || filter.value === type)) append(entry);
   }
   function record(type, data = {}) {
-    add({time: new Date().toLocaleTimeString('fr-FR'), type, data});
+    add({time: new Date().toLocaleTimeString('en-GB'), type, data});
   }
   function show(visible) {
     panel.hidden = !visible;

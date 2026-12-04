@@ -16,7 +16,7 @@ export function followChanges({busy, snapshot, warn}) {
     if (!pending || busy()) return;
     try { sessionStorage.setItem(key, JSON.stringify(snapshot())); }
     catch {
-      warn('Actualisation différée : impossible de conserver la discussion dans cet onglet.');
+      warn('Reload postponed because this tab could not save the conversation.');
       return;
     }
     source.close();

@@ -1,29 +1,27 @@
 # trIA
 
-Prototype de discussion avec Codex. Le développement se fait sur [main](https://github.com/Nirgalz/trIA/tree/main).
+trIA is a chat prototype that uses Codex CLI. Development takes place on [main](https://github.com/Nirgalz/trIA/tree/main).
 
-## Démarrer en local
+## Run locally
 
-Installe Node.js 22 ou plus récent et Codex CLI, puis authentifie le CLI avec `codex login`.
-
-Depuis le dossier de travail du dépôt, lance le serveur une fois par session.
+Install Node.js 22 or later and Codex CLI. Sign in with `codex login`, then start the server from the repository root:
 
 ```sh
 node dev/server.mjs
 ```
 
-Ouvre http://127.0.0.1:4173. Le serveur utilise le CLI installé (exécutable natif ou installation npm) et se limite à la boucle locale. Pour une installation personnalisée, définis CODEX_BIN avec le chemin absolu du binaire natif. Aucun paquet npm à installer dans le projet.
+Open [the local chat](http://127.0.0.1:4173/). The server listens on the loopback interface and uses your installed CLI (native executable or npm installation). For a custom installation, set `CODEX_BIN` to the absolute path of the native executable. The project requires no npm packages.
 
-Le serveur surveille `docs/`. Les styles sont actualisés sur place. Une modification du HTML ou du JavaScript recharge la page dès la fin du tour Codex en cours, en conservant la conversation, le brouillon et le journal. Ce transfert est limité à l’onglet et consommé au chargement suivant. Un rafraîchissement manuel ouvre toujours une nouvelle discussion. Pour modifier aussi les modules du serveur avec redémarrage automatique, utilise `node --watch dev/server.mjs`.
+The server watches `docs/`. CSS changes take effect immediately. HTML and JavaScript changes reload the page after the current Codex turn finishes. The chat, draft, and developer log carry over to the next page load in the same tab. A manual refresh starts a new conversation. To restart the server automatically when its modules change, run `node --watch dev/server.mjs`.
 
 ## GitHub Pages
 
+In **Settings → Pages**, select **Deploy from a branch**, then choose `main` and `/docs`. The static page links to the local chat. Start the server on your computer before opening that link.
 
-Dans Settings → Pages, sélectionne « Deploy from a branch », puis `main` et `/docs`. La page statique propose un lien vers la discussion locale. Lance d’abord le serveur sur ton ordinateur.
+## Project structure
 
-## Organisation
+- `docs/` contains the HTML, styles, and browser modules. The HTTP client reads newline-delimited JSON (NDJSON). The chat and developer log have separate views.
+- `dev/server.mjs` serves the public files and validates local requests.
+- `dev/codex.mjs` starts Codex in read-only mode and forwards its events. Each turn sends the tab’s previous successful exchanges to a new ephemeral session. The developer log records CLI events, diagnostics, and application events even when the panel is closed.
 
-- `docs/` contient le HTML, le thème et les modules navigateur. Le client HTTP lit le flux NDJSON. La discussion et le journal ont des vues distinctes.
-- `dev/server.mjs` sert les fichiers publics et contrôle les requêtes locales.
-- `dev/codex.mjs` lance Codex en lecture seule et transmet ses événements. Chaque envoi inclut les échanges réussis de l’onglet dans une exécution éphémère. Le journal conserve les événements du CLI, les diagnostics et les événements applicatifs, même panneau fermé.
-- Les messages et le journal restent en mémoire dans l’onglet jusqu’au rechargement. Les prompts sont traités par le fournisseur configuré dans Codex CLI.
+The tab holds messages and log entries in memory between reloads. The provider configured in Codex CLI processes the prompts.

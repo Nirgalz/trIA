@@ -29,9 +29,9 @@ function controls() {
   el('prompt').disabled = !local || busy;
   el('send').disabled = !local || busy || !el('prompt').value.trim();
 }
-el('status').textContent = local ? 'Espace local' : 'Version statique';
+el('status').textContent = local ? 'Local workspace' : 'Static site';
 if (!local) {
-  el('notice').textContent = 'Démarre le connecteur sur ton ordinateur avec node dev/server.mjs.';
+  el('notice').textContent = 'Start the connector on your computer by running node dev/server.mjs.';
   el('local').hidden = false;
 }
 record('app.ready', {local});
@@ -53,7 +53,7 @@ el('form').onsubmit = async event => {
   el('intro').hidden = true;
   displayMessage(el('feed'), 'user', content);
   record('chat.sent', {content});
-  el('notice').textContent = 'Codex répond…';
+  el('notice').textContent = 'Codex is responding…';
   let complete = false;
   const answers = [];
   try {
@@ -66,13 +66,13 @@ el('form').onsubmit = async event => {
       if (entry.type === 'connector.failed') throw new Error(entry.message);
       if (entry.type === 'connector.done') complete = true;
     }
-    if (!complete || !answers.length) throw new Error('Tour interrompu ou sans réponse.');
+    if (!complete || !answers.length) throw new Error('The turn ended without a complete response.');
     messages.push(turn.at(-1), {role:'assistant',content:answers.join('\n\n')});
     el('prompt').value = '';
     el('notice').textContent = '';
   } catch (error) {
     record('chat.failed', {message:error.message});
-    el('notice').textContent = 'Échec de l’envoi. ' + error.message + ' Tu peux réessayer.';
+    el('notice').textContent = 'Send failed. ' + error.message + ' You can try again.';
   } finally {
     busy = false;
     controls();

@@ -2,7 +2,7 @@ export async function* requestTurn(messages) {
   const response = await fetch('/api/chat', {
     method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({messages})
   });
-  if (!response.ok) throw new Error(await response.text() || 'Connecteur indisponible.');
+  if (!response.ok) throw new Error(await response.text() || 'Connector unavailable.');
   const stream = response.body.pipeThrough(new TextDecoderStream());
   let pending = '';
   for await (const chunk of stream) {

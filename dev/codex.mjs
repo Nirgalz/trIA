@@ -12,7 +12,7 @@ function command() {
     const cli = join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
     if (existsSync(cli)) return [process.execPath, cli];
   }
-  throw new Error('Codex CLI introuvable. Vérifie son installation et le PATH.');
+  throw new Error('Codex CLI was not found. Check the installation and your PATH.');
 }
 
 function stop(child) {
@@ -50,10 +50,10 @@ export async function runTurn(messages, emit, signal, cwd) {
   });
   child.stdin.on('error', error => emit({type:'connector.stdin.error', message:error.message}));
   const prompt = messages.length === 1 ? messages[0].content :
-    'Poursuis cette conversation en répondant au dernier message utilisateur.\n' + JSON.stringify(messages);
+    'Continue the conversation by answering the latest user message in the user’s language.\n' + JSON.stringify(messages);
   child.stdin.end(prompt, 'utf8');
   try {
     const code = await done;
-    if (failed || code !== 0) throw new Error(diagnostic || 'Codex a quitté avec le code ' + code);
+    if (failed || code !== 0) throw new Error(diagnostic || 'Codex exited with code ' + code);
   } finally { signal.removeEventListener('abort', abort); }
 }
