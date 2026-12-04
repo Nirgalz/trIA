@@ -1,17 +1,10 @@
-export const example = {
-  schemaVersion: 'tria-map-v1',
-  nodes: [{id:'ren',label:'Ren'}, {id:'sam',label:'Sam'}, {id:'jo',label:'Jo'}],
-  relations: [
-    {id:'time',fromId:'ren',verb:'agrees on a time with',toId:'sam',dimensions:['organizational','social']},
-    {id:'expect',fromId:'ren',verb:'expects a reminder from',toId:'sam',dimensions:['semantic','intentional']},
-    {id:'tell',fromId:'sam',verb:'shares the time with',toId:'jo',relationType:'communication',dimensions:['organizational','semantic']}
-  ]
-};
+import {example,examplePosition} from './example.js';
+import {splitReply} from './reply.js';
 
 export function readMap(answer) {
-  const match = /(?:^|\n)```json[^\S\n]*\r?\n([^]*?)\r?\n```\s*$/i.exec(answer);
-  if (!match) throw Error('The latest reply has no final JSON map.');
-  return JSON.parse(match[1]);
+  const {json} = splitReply(answer);
+  if (!json) throw Error('The latest reply has no JSON map.');
+  return JSON.parse(json);
 }
 
 export function graphData(map) {
@@ -21,8 +14,12 @@ export function graphData(map) {
   const nodes = map.nodes.map((n,i) => {
     if (!n || typeof n.id !== 'string' || !n.id || ids.has(n.id)) throw Error('Invalid or duplicate node ID.');
     ids.add(n.id);
-    const angle = 2*Math.PI*i/map.nodes.length;
-    const radius = map.nodes.length === 1 ? 0 : 70;
+    if (map === example) {
+      const [x,y,depth] = examplePosition(n.id);
+      return {id:n.id,label:n.label,x,y,fx:x,fy:y,depth};
+    }
+    const angle = map.nodes.length > 24 ? i*Math.PI*(3-Math.sqrt(5)) : 2*Math.PI*i/map.nodes.length;
+    const radius = map.nodes.length === 1 ? 0 : 70*(map.nodes.length > 24 ? Math.sqrt((i+1)/map.nodes.length) : 1);
     const x = radius*Math.sin(angle), y = radius*Math.cos(angle);
     return {id:n.id,label:String(n.label ?? n.id),x,y,fx:x,fy:y,depth:radius*0.45*Math.sin(angle*2+0.4)};
   });

@@ -1,4 +1,5 @@
-import {example,graphData,readMap} from './mapdata.js';
+import {example} from './example.js';
+import {graphData,readMap} from './mapdata.js';
 
 const byId = id => document.getElementById(id);
 const option = (text,value) => new Option(text,value);
@@ -18,14 +19,18 @@ async function loadEngine() {
   return window.ForceGraph3D;
 }
 
-export function mountView() {
+export function mountView(saved) {
   const stage = byId('stage'), source = byId('mapsource'), dimension = byId('dimension');
   const pick = byId('element'), detail = byId('detail'), status = byId('graphstatus');
   let current, problem, data, graph, loading, active = false;
   let engineError = '';
   let nodes = new Map(), edges = new Map();
   const captions = byId('nodelabels');
-  let explicitSource = false;
+  let explicitSource = saved?.explicitSource ?? false;
+  let imported = saved?.imported ?? null;
+  const importOption = source.querySelector('[value="imported"]');
+  importOption.disabled = !imported;
+  const activeMap = () => source.value==='imported' ? imported : source.value==='example' ? example : current;
   function positionCaptions() {
     if (!active || !graph) return;
     for (const caption of captions.children) {
@@ -48,22 +53,27 @@ export function mountView() {
     if (!graph) return;
     const bright = new Set();
     for (const link of data.links) if (highlighted(link)) {bright.add(link.from);bright.add(link.to);}
+    for (const caption of captions.children) {
+      const id = caption.dataset.id;
+      caption.hidden = data.nodes.length>30 && !(node && (id===node || bright.has(id))) && !(edge && (edge.from===id || edge.to===id));
+    }
     graph.linkColor(l=>l===edge ? '#ffc482' : highlighted(l) ? '#91e6ce' : '#354149')
       .linkWidth(l=>l===edge ? 2 : highlighted(l) ? 1 : 0.35)
       .nodeColor(n=>n.id===node ? '#ffc482' : (!node && !dimension.value || bright.has(n.id)) ? '#91e6ce' : '#46565f');
   }
   function front() {
     if (!graph) return;
-    const distance = 260*Math.max(1,stage.clientHeight/Math.max(1,stage.clientWidth));
+    const distance = (activeMap()===example ? 390 : 260)*Math.max(1,stage.clientHeight/Math.max(1,stage.clientWidth));
     graph.cameraPosition({x:0,y:0,z:distance},{x:0,y:0,z:0},350);
   }
   function display() {
     let message = '';
     try {
       if (source.value==='current' && !current) throw Error(problem || 'Send a message in Chat to create a map, or select Example map.');
-      data = graphData(source.value==='example' ? example : current);
+      data = graphData(activeMap());
       if (!data.nodes.length) message = 'This map has no nodes yet.';
     } catch (error) { data = {nodes:[],links:[]}; message = error.message; }
+    byId('savemap').disabled = !activeMap();
     nodes = new Map(data.nodes.map(n=>[n.id,n]));
     edges = new Map(data.links.map(r=>[r.id,r]));
     dimension.replaceChildren(option('All dimensions',''), ...[...new Set(data.links.flatMap(r=>r.dimensions))].sort().map(d=>option(d,d)));
@@ -73,6 +83,7 @@ export function mountView() {
     captions.replaceChildren(...data.nodes.map(n=>{
       const caption = label(n.label);
       caption.dataset.id = n.id;
+      caption.hidden = data.nodes.length>30;
       return caption;
     }));
     applyDepth();
@@ -115,11 +126,36 @@ export function mountView() {
   }}).observe(stage);
   byId('depth').oninput=applyDepth;
   dimension.onchange=refresh;pick.onchange=refresh;
-  source.value = 'example';
+  source.value = saved?.source || 'example';
+  const file = byId('mapfile'), message = byId('filemessage');
+  byId('loadmap').onclick = () => file.click();
+  file.onchange = async () => {
+    const selected = file.files[0];
+    if (!selected) return;
+    try {
+      const parsed = JSON.parse((await selected.text()).replace(/^\uFEFF/,''));
+      graphData(parsed);
+      imported = parsed;
+      importOption.disabled = false;
+      source.value = 'imported';
+      explicitSource = true;
+      display();
+      message.textContent = 'Loaded '+selected.name;
+    } catch (error) { message.textContent = 'Import failed. '+error.message; }
+    finally {file.value = '';}
+  };
+  byId('savemap').onclick = () => {
+    const map = activeMap();
+    if (!map) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(map,null,2)+'\n'],{type:'application/json'}));
+    const a = document.createElement('a');
+    a.href=url; a.download='tria-'+source.value+'.json';
+    a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
   source.onchange = () => { explicitSource = true;display(); };
   byId('front').onclick=front;
   display();
-  return {open,close(){active=false;graph?.pauseAnimation();},update(answer){
+  return {open,snapshot:()=>({source:source.value,explicitSource,imported}),close(){active=false;graph?.pauseAnimation();},update(answer){
     try {const map=readMap(answer);graphData(map);current=map;problem='';}
     catch(error){current=null;problem=error.message;}
     if (!explicitSource) source.value='current';

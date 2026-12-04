@@ -28,6 +28,8 @@ The tab holds messages and log entries in memory between reloads. The provider c
 
 ## Experimental 3D view
 
-Open **3D View** and select **Example map** to try two directed relations between the same people. **Current analysis** reads the final JSON map from the latest completed chat turn. Drag to orbit, scroll to zoom, and adjust **Depth** to flatten or expand the layout. Click a node to highlight its incident links or choose a relation in the inspector. **Front view** resets the camera while keeping the selection and dimension filter.
+The workspace shows chat on the left quarter and the 3D map on the right. On narrow screens the panels stack. Chat displays the prose from completed Codex messages. Select **Current analysis** to inspect the structured map. **Download JSON** exports the selected source in full. **Load JSON** opens a local tria-map-v1 file in the viewer. Imported data stays in the browser.
 
-The graph uses a separate display copy of the map. Parallel relations have separate paths, and one relation can match several dimensions. The local server fetches 3d-force-graph 1.79.0 on first use and caches it in the temporary directory. GitHub Pages loads the pinned bundle from jsDelivr. The inspector remains available when the engine cannot load.
+The fictional **City repair network** connects twelve neighborhood workshops to a city assembly, equipment fund, parts catalogue, training cooperative and dispatch desk. Explore the information, materials and permissions moving between them. Drag to orbit, scroll to zoom, filter by dimension, or select a node to reveal its neighborhood. **Front view** resets the camera.
+
+The local server caches 3d-force-graph 1.79.0 on first use. GitHub Pages loads the pinned bundle from jsDelivr. The inspector and file controls work independently of WebGL.

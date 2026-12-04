@@ -1,3 +1,4 @@
+import {mountView} from './graphview.js';
 import {createJournal} from './journal.js';
 import {displayMessage} from './chat.js';
 import {requestTurn} from './connector.js';
@@ -22,36 +23,13 @@ if (saved) {
 }
 const reloadWhenIdle = local && followChanges({
   busy: () => busy,
-  snapshot: () => ({messages, journal:journal.snapshot(), draft:el('prompt').value, notice:el('notice').textContent}),
+  snapshot: () => ({messages, map:mapView.snapshot(), journal:journal.snapshot(), draft:el('prompt').value, notice:el('notice').textContent}),
   warn: message => { el('notice').textContent = message; }
 });
-let mapView;
-let wantMap = false;
-let viewModule;
-async function switchView(show) {
-  wantMap = show;
-  document.querySelector('.chat').hidden = show;
-  el('map').hidden = !show;
-  el('mapview').setAttribute('aria-pressed',String(show));
-  el('chatview').setAttribute('aria-pressed',String(!show));
-  if (!show) { mapView?.close(); return; }
-  try {
-    viewModule ??= import('./graphview.js');
-    const {mountView} = await viewModule;
-    if (!wantMap) return;
-    if (!mapView) {
-      mapView = mountView();
-      const last = messages.findLast(m=>m.role==='assistant');
-      if (last) mapView.update(last.content);
-    }
-    await mapView.open();
-  } catch (error) {
-    viewModule = null;
-    el('graphstatus').textContent = error.message;
-  }
-}
-el('mapview').onclick = () => switchView(true);
-el('chatview').onclick = () => switchView(false);
+const mapView = mountView(saved?.map);
+const latestReply = messages.findLast(m=>m.role==='assistant');
+if (latestReply) mapView.update(latestReply.content);
+mapView.open();
 function controls() {
   el('prompt').disabled = !local || busy;
   el('send').disabled = !local || busy || !el('prompt').value.trim();
