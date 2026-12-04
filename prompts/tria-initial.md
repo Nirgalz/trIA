@@ -52,13 +52,15 @@ Use every top-level key. `language` is a language tag such as `en` or `fr`. Use 
 | Collection | Fields for each entry | Meaning |
 |---|---|---|
 | `nodes` | `id`, `label`, `types` | `types` is an array drawn from `individual`, `group`, `technical_object`, `system`, `semantic_node`. The Observer and Subject can reference the same node. |
-| `relations` | `id`, `fromId`, `verb`, `toId`, `period`, `dimensions`, `evidence` | Read each entry as a statement from one node to another. Use a specific verb. `dimensions` is an open array of relevant dimension names. |
+| `relations` | `id`, `fromId`, `verb`, `toId`, `period`, `dimensions`, `evidence` | Each entry describes one directed edge with one or more dimensions. |
 | `needs` | `id`, `nodeId`, `targetState`, `requires`, `period`, `evidence` | State what the node needs, for which state, and over what period. |
 | `potentialities` | `id`, `nodeId`, `action`, `attribution`, `project`, `routes`, `power`, `evidence` | `attribution` is `supported`, `hypothetical`, or `unknown`. `project` is `present`, `absent`, or `unknown`. `power` is `positive`, `negative`, or `undetermined` for the period studied. |
 | `scenarios` | `id`, `label`, `assumptions`, `steps`, `anticipatedEffects` | The last three fields are arrays of statements local to this scenario. |
 | `decisions` | `id`, `nodeId`, `choice`, `criteria`, `scenarioId`, `evidence` | Record an established choice and the stated criteria as an array. A decision may include deferring action. |
 | `actualizations` | `id`, `potentialityId`, `actionTaken`, `period`, `observedEffects`, `evidence` | Record an action that took place. Each observed effect has `description` and `evidence`. An empty effects array means no effect has yet been documented. |
 | `openQuestions` | `question`, `whyItMatters`, `relatedIds` | Identify what remains unresolved and which conclusion could change. `relatedIds` is an array of existing identifiers. |
+
+Represent each distinct relation between two nodes as one directed edge, from `fromId` to `toId`. Choose a verb that makes the edge readable as a statement in the response language. Assign one or more relevant dimensions of the Trame to each relation. When several dimensions illuminate the same relation, list them together in `dimensions`. When the same nodes are connected by distinct relations, give each relation its own entry and identifier. Use stable English dimension keys across response languages, such as `physical`, `biological`, `technical`, `social`, `organizational`, `experiential`, `intentional`, and `semantic`. The list remains open.
 
 Each `evidence` value is an array of objects with `kind`, `source`, and `basis`. Use `observation`, `report`, `inference`, or `hypothesis` for `kind`. Identify whose observation or report it is, or explain what supports the inference or hypothesis. Never invent a source.
 
