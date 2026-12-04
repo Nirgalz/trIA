@@ -32,3 +32,12 @@ main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr) }
   .chat { flex:none;height:55dvh;min-height:20rem;border:0;border-bottom:1px solid var(--line) }
   #map { flex:none;min-height:78dvh }
 }
+
+.mapfiles { justify-content:flex-end; gap:.3rem; padding-top:.35rem; border-top:1px solid var(--line) }
+.mapfiles button { background:transparent; border-color:transparent; font-size:.8rem; color:var(--muted); padding:.3rem .5rem }
+.mapfiles button:hover:enabled,.mapfiles button:focus-visible { color:var(--mint); background:var(--panel) }
+#filemessage:empty { display:none }
+#nodelabels span { white-space:nowrap; line-height:1.15; font-weight:600; text-shadow:0 1px 3px #000,0 0 3px #000 }
+#nodelabels .edgecaption { font-size:.67rem; font-weight:400; color:#b6d6cb; background:#101317c9; border-radius:.2rem; padding:0 .12rem }
+#nodelabels [data-dim="true"] { opacity:.2 }
+#nodelabels [data-focus="selected"] { z-index:1; background:var(--bg); color:#ffcd95 }

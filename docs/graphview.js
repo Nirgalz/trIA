@@ -1,3 +1,4 @@
+import {applyNodeShape,shapeFor} from './solid.js';
 import {example} from './example.js';
 import {graphData,readMap} from './mapdata.js';
 
@@ -34,9 +35,15 @@ export function mountView(saved) {
   function positionCaptions() {
     if (!active || !graph) return;
     for (const caption of captions.children) {
-      const n = nodes.get(caption.dataset.id);
-      const {x,y} = graph.graph2ScreenCoords(n.fx,n.fy,n.fz);
-      caption.style.transform = 'translate('+Math.round(x+8)+'px,'+Math.round(y-10)+'px)';
+      const isEdge = caption.className === 'edgecaption';
+      const link = isEdge && edges.get(caption.dataset.id);
+      const n = isEdge ? nodes.get(link.from) : nodes.get(caption.dataset.id);
+      const to = isEdge ? nodes.get(link.to) : n;
+      const anchor = link?.labelPoint;
+      const {x,y} = graph.graph2ScreenCoords(anchor?.x ?? (n.fx+to.fx)/2,
+        anchor?.y ?? (n.fy+to.fy)/2,anchor?.z ?? (n.fz+to.fz)/2);
+      caption.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y)+'px) '+
+        (isEdge ? 'translate(-50%,-50%)' : 'translate(7px,3px)');
     }
   }
   function selectedNode() { return pick.value.startsWith('n:') ? pick.value.slice(2) : null; }
@@ -49,16 +56,20 @@ export function mountView(saved) {
     const node = selectedNode();
     const edge = pick.value.startsWith('r:') && edges.get(pick.value.slice(2));
     detail.textContent = edge ? [nodes.get(edge.from).label+' → '+nodes.get(edge.to).label, edge.verb, edge.relationType, edge.dimensions.join(' · ')].filter(Boolean).join('\n') :
-      node ? nodes.get(node).label : '';
+      node ? [nodes.get(node).label,nodes.get(node).types.join(' · '),shapeFor(nodes.get(node).types)].filter(Boolean).join(' — ') : '';
     if (!graph) return;
     const bright = new Set();
     for (const link of data.links) if (highlighted(link)) {bright.add(link.from);bright.add(link.to);}
     for (const caption of captions.children) {
       const id = caption.dataset.id;
-      caption.hidden = data.nodes.length>30 && !(node && (id===node || bright.has(id))) && !(edge && (edge.from===id || edge.to===id));
+      const isEdge = caption.className === 'edgecaption';
+      const focused = isEdge ? edges.get(id)===edge || (node && highlighted(edges.get(id))) : id===node || (edge && (edge.from===id || edge.to===id));
+      caption.dataset.focus = focused ? 'selected' : 'normal';
+      caption.dataset.dim = Boolean((node || edge || dimension.value) && !focused &&
+        (isEdge ? !highlighted(edges.get(id)) || edge : !bright.has(id) || edge));
     }
     graph.linkColor(l=>l===edge ? '#ffc482' : highlighted(l) ? '#91e6ce' : '#354149')
-      .linkWidth(l=>l===edge ? 2 : highlighted(l) ? 1 : 0.35)
+      .linkWidth(l=>l===edge ? 2.8 : highlighted(l) ? 1.5 : 0.7)
       .nodeColor(n=>n.id===node ? '#ffc482' : (!node && !dimension.value || bright.has(n.id)) ? '#91e6ce' : '#46565f');
   }
   function front() {
@@ -80,10 +91,14 @@ export function mountView(saved) {
     pick.replaceChildren(option('Overview',''), ...data.nodes.map(n=>option(n.label,'n:'+n.id)),
       ...data.links.map(r=>option(nodes.get(r.from).label+' '+r.verb+' '+nodes.get(r.to).label+' ['+r.id+']','r:'+r.id)));
     status.textContent = [message || data.nodes.length+' nodes · '+data.links.length+' relations',engineError].filter(Boolean).join(' — ');
-    captions.replaceChildren(...data.nodes.map(n=>{
+    captions.replaceChildren(...data.links.map(link=>{
+      const caption = label(link.verb);
+      caption.className = 'edgecaption';
+      caption.dataset.id = link.id;
+      return caption;
+    }), ...data.nodes.map(n=>{
       const caption = label(n.label);
       caption.dataset.id = n.id;
-      caption.hidden = data.nodes.length>30;
       return caption;
     }));
     applyDepth();
@@ -105,8 +120,14 @@ export function mountView(saved) {
       graph = new Engine(stage,{controlType:'orbit'})
         .width(Math.max(1,stage.clientWidth)).height(Math.max(1,stage.clientHeight))
         .backgroundColor('#101317').showNavInfo(false).enableNodeDrag(false)
-        .cooldownTicks(1).nodeLabel(n=>label(n.label)).linkLabel(l=>label(l.verb))
-        .linkCurvature(l=>l.curve).linkDirectionalArrowLength(4).linkDirectionalArrowRelPos(0.82)
+        .nodeRelSize(5.2).nodePositionUpdate(applyNodeShape)
+        .linkPositionUpdate((_object,{start,end},link)=>{
+          // The pinned engine calculates the Bezier path before this callback.
+          link.labelPoint = link.__curve?.getPoint(0.5) ??
+            {x:(start.x+end.x)/2,y:(start.y+end.y)/2,z:(start.z+end.z)/2};
+        })
+        .linkOpacity(0.7).cooldownTicks(1).nodeLabel(n=>label(n.label)).linkLabel(l=>label(l.verb))
+        .linkCurvature(l=>l.curve).linkDirectionalArrowLength(5.5).linkDirectionalArrowRelPos(0.82)
         .onNodeClick(n=>select('n:'+n.id)).onLinkClick(l=>select('r:'+l.id)).onBackgroundClick(()=>select(''));
       engineError = '';
       graph.controls().addEventListener('change',positionCaptions);
