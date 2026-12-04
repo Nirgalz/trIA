@@ -27,6 +27,24 @@ export function mountView(saved) {
   let engineError = '';
   let nodes = new Map(), edges = new Map();
   const captions = byId('nodelabels');
+  const metrics = document.createElement('canvas').getContext('2d');
+  if (metrics) metrics.font = '600 100px system-ui';
+  function nodeCaption(n) {
+    const words = n.label.trim().split(/\s+/);
+    const target = Math.max(8,Math.ceil(Math.sqrt(n.label.length*2)));
+    const lines = [''];
+    for (const word of words) {
+      const last = lines.length-1;
+      if (lines[last] && lines[last].length+word.length+1>target) lines.push(word);
+      else lines[last] += (lines[last] ? ' ' : '')+word;
+    }
+    const caption = label(lines.join('\n'));
+    caption.className = 'nodecaption';
+    caption.dataset.id = n.id;
+    const widths = lines.map(line=>metrics ? metrics.measureText(line).width/100 : line.length);
+    caption.dataset.units = String(Math.max(1,lines.length,...widths));
+    return caption;
+  }
   let explicitSource = saved?.explicitSource ?? false;
   let imported = saved?.imported ?? null;
   const importOption = source.querySelector('[value="imported"]');
@@ -37,6 +55,7 @@ export function mountView(saved) {
     // The camera's local X axis projects horizontally, including after an orbit.
     const right = graph.camera().matrixWorld.elements;
     for (const caption of captions.children) {
+      if (caption.dataset.focus !== 'selected') continue;
       const isEdge = caption.className === 'edgecaption';
       const link = isEdge && edges.get(caption.dataset.id);
       const n = isEdge ? nodes.get(link.from) : nodes.get(caption.dataset.id);
@@ -46,18 +65,10 @@ export function mountView(saved) {
         anchor?.y ?? (n.fy+to.fy)/2,anchor?.z ?? (n.fz+to.fz)/2);
       if (!isEdge) {
         const rim = graph.graph2ScreenCoords(n.fx+4*right[0],n.fy+4*right[1],n.fz+4*right[2]);
-        const width = Math.max(1,Math.round(1.6*Math.abs(rim.x-x)));
-        caption.style.width = width+'px';
-        caption.style.fontSize = Math.min(15,Math.max(6,width/3.5))+'px';
-        // Keep the full label just below a shape too small to hold readable text.
-        const external = width < 24;
-        caption.dataset.external = String(external);
-        if (external) {
-          caption.style.width = 'max-content';
-          caption.style.fontSize = '10px';
-          caption.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y+width/2+2)+'px) translateX(-50%)';
-          continue;
-        }
+        // Use a centered square inside the silhouette, including a rotated tetrahedron.
+        const side = Math.max(0.1,Math.abs(rim.x-x)*(shapeFor(n.types)==='tetrahedron' ? 0.88 : 1.4));
+        caption.style.width = side+'px';
+        caption.style.fontSize = Math.min(15,side/Number(caption.dataset.units))+'px';
       }
       caption.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';
     }
@@ -79,11 +90,12 @@ export function mountView(saved) {
     for (const caption of captions.children) {
       const id = caption.dataset.id;
       const isEdge = caption.className === 'edgecaption';
-      const focused = isEdge ? edges.get(id)===edge || (node && highlighted(edges.get(id))) : id===node || (edge && (edge.from===id || edge.to===id));
+      const focused = isEdge ? edges.get(id)===edge || (node && highlighted(edges.get(id))) : node && (id===node || bright.has(id));
       caption.dataset.focus = focused ? 'selected' : 'normal';
       caption.dataset.dim = Boolean((node || edge || dimension.value) && !focused &&
         (isEdge ? !highlighted(edges.get(id)) || edge : !bright.has(id) || edge));
     }
+    positionCaptions();
     graph.linkColor(l=>l===edge ? '#ffc482' : highlighted(l) ? '#91e6ce' : '#354149')
       .linkWidth(l=>l===edge ? 2.8 : highlighted(l) ? 1.5 : 0.7)
       .nodeColor(n=>n.id===node ? '#ffc482' : (!node && !dimension.value || bright.has(n.id)) ? '#91e6ce' : '#46565f');
@@ -112,12 +124,7 @@ export function mountView(saved) {
       caption.className = 'edgecaption';
       caption.dataset.id = link.id;
       return caption;
-    }), ...data.nodes.map(n=>{
-      const caption = label(n.label);
-      caption.className = 'nodecaption';
-      caption.dataset.id = n.id;
-      return caption;
-    }));
+    }), ...data.nodes.map(nodeCaption));
     applyDepth();
     if (graph) front();
     refresh();
@@ -143,7 +150,7 @@ export function mountView(saved) {
           link.labelPoint = link.__curve?.getPoint(0.5) ??
             {x:(start.x+end.x)/2,y:(start.y+end.y)/2,z:(start.z+end.z)/2};
         })
-        .linkOpacity(0.7).cooldownTicks(1).nodeLabel(n=>label(n.label)).linkLabel(l=>label(l.verb))
+        .linkOpacity(0.7).cooldownTicks(1).nodeLabel(()=> '').linkLabel(l=>label(l.verb))
         .linkCurvature(l=>l.curve).linkDirectionalArrowLength(5.5).linkDirectionalArrowRelPos(0.82)
         .onNodeClick(n=>select('n:'+n.id)).onLinkClick(l=>select('r:'+l.id)).onBackgroundClick(()=>select(''));
       engineError = '';
