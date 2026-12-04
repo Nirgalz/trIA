@@ -5,9 +5,11 @@
 <div id="feed" role="log" aria-label="Messages"><div id="intro"><span class="mark" aria-hidden="true">∴</span><h1 id="heading">Chat with Codex</h1><p>Send your first message to start the conversation.</p></div></div>
 <div class="composer"><form id="form"><label for="prompt">Your message</label><textarea id="prompt" rows="3" maxlength="16000" placeholder="Message Codex…" disabled></textarea><div class="actions"><small>Ctrl / ⌘ + Enter</small><button id="send" disabled>Send ↗</button></div></form><p id="notice" role="status"></p><a id="local" href="http://127.0.0.1:4173/" hidden>Open local chat ↗</a></div></section>
 <section id="map" aria-label="3D map">
-<div class="mapbar"><h1>3D View</h1><label>Map source<select id="mapsource"><option value="current">Current analysis</option><option value="example">City repair network · example</option><option value="imported" disabled>Imported map</option></select></label><label>Dimension<select id="dimension"></select></label><label>Depth<input id="depth" type="range" min="0" max="2" step="0.05" value="1"></label><button id="front">Front view</button></div>
-<p id="graphstatus" role="status"></p><div id="mapcanvas"><div id="stage"></div><div id="nodelabels" aria-hidden="true"></div></div>
+<div id="mapcanvas"><div id="stage"></div><div id="nodelabels" aria-hidden="true"></div></div>
+<footer class="mapfooter">
+<div class="mapbar"><label>Map source<select id="mapsource"><option value="current">Current analysis</option><option value="example">City repair network · example</option><option value="imported" disabled>Imported map</option></select></label><label>Dimension<select id="dimension"></select></label><label>Depth<input id="depth" type="range" min="0" max="2" step="0.05" value="1"></label><button id="front">Front view</button></div>
 <div class="mapinspector"><label>Inspect node or relation<select id="element"></select></label><output id="detail"></output></div>
-<div class="mapfiles"><button id="loadmap">Load JSON</button><input id="mapfile" type="file" accept=".json,application/json" hidden><button id="savemap">Download JSON</button><span id="filemessage" role="status"></span></div>
+<div class="mapmeta"><p id="graphstatus" role="status"></p><div class="mapfiles"><button id="loadmap">Load JSON</button><input id="mapfile" type="file" accept=".json,application/json" hidden><button id="savemap">Download JSON</button><span id="filemessage" role="status"></span></div></div>
+</footer>
 </section>
 <aside id="journal" hidden><div class="topline"><h2>Developer log</h2><button id="close" aria-label="Close developer log">×</button></div><label for="types">Event type</label><select id="types"><option value="">All types</option></select><div id="events"></div></aside></main><script type="module" src="./app.js"></script></body></html>

@@ -34,6 +34,8 @@ export function mountView(saved) {
   const activeMap = () => source.value==='imported' ? imported : source.value==='example' ? example : current;
   function positionCaptions() {
     if (!active || !graph) return;
+    // The camera's local X axis projects horizontally, including after an orbit.
+    const right = graph.camera().matrixWorld.elements;
     for (const caption of captions.children) {
       const isEdge = caption.className === 'edgecaption';
       const link = isEdge && edges.get(caption.dataset.id);
@@ -42,8 +44,22 @@ export function mountView(saved) {
       const anchor = link?.labelPoint;
       const {x,y} = graph.graph2ScreenCoords(anchor?.x ?? (n.fx+to.fx)/2,
         anchor?.y ?? (n.fy+to.fy)/2,anchor?.z ?? (n.fz+to.fz)/2);
-      caption.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y)+'px) '+
-        (isEdge ? 'translate(-50%,-50%)' : 'translate(7px,3px)');
+      if (!isEdge) {
+        const rim = graph.graph2ScreenCoords(n.fx+4*right[0],n.fy+4*right[1],n.fz+4*right[2]);
+        const width = Math.max(1,Math.round(1.6*Math.abs(rim.x-x)));
+        caption.style.width = width+'px';
+        caption.style.fontSize = Math.min(15,Math.max(6,width/3.5))+'px';
+        // Keep the full label just below a shape too small to hold readable text.
+        const external = width < 24;
+        caption.dataset.external = String(external);
+        if (external) {
+          caption.style.width = 'max-content';
+          caption.style.fontSize = '10px';
+          caption.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y+width/2+2)+'px) translateX(-50%)';
+          continue;
+        }
+      }
+      caption.style.transform = 'translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';
     }
   }
   function selectedNode() { return pick.value.startsWith('n:') ? pick.value.slice(2) : null; }
@@ -98,6 +114,7 @@ export function mountView(saved) {
       return caption;
     }), ...data.nodes.map(n=>{
       const caption = label(n.label);
+      caption.className = 'nodecaption';
       caption.dataset.id = n.id;
       return caption;
     }));
